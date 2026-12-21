@@ -91,3 +91,20 @@ test('user id is required', async () => {
   const res = await usage.fetch(new Request('https://rowdy-usage.example/usage'), {});
   assert.equal(res.status, 400);
 });
+
+test('root serves dark Usage remaining dashboard, /usage stays JSON', async () => {
+  const res = await usage.fetch(new Request('https://rowdy-usage.example/'), {});
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  const html = await res.text();
+  assert.match(html, /Usage remaining/);
+  assert.match(html, /% left/);
+  assert.match(html, /Service health \(live\)/);
+  assert.match(html, /apiv2\.areturns13\.workers\.dev\/health/);
+  assert.match(html, /apiv3\.areturns13\.workers\.dev\/health/);
+  assert.match(html, /100 chats per week/);
+  assert.match(html, /Monday 00:00 America\/Chicago/);
+  assert.match(html, /Chat test \/ check/);
+  const u = await getUsage('dashboard-test-user');
+  assert.equal(u.limit, 100);
+  assert.equal(u.percentRemaining, 100);
+});
