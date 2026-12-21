@@ -12,3 +12,10 @@ APIV2_BASE_URL = "https://apiv2.areturns13.workers.dev"
 
 [observability]
 enabled = true
+
+[[services]]
+binding = "APIV2"
+service = "apiv2"
+
+
+
