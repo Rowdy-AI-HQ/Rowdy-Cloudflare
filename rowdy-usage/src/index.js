@@ -209,7 +209,7 @@ main{width:100%;max-width:560px}h2{font-size:22px;margin:0 0 4px}.owner{color:#9
 textarea{width:100%;background:#111112;color:#fff;border:1px solid #333336;border-radius:14px;padding:12px;font:inherit;resize:vertical}
 button{margin-top:12px;background:#fff;color:#111;border:0;border-radius:999px;padding:11px 20px;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5}
 #out{white-space:pre-wrap;color:#e5e5ea;font-size:15px;margin-top:14px}a{color:#9a9aa0}.links{font-size:14px;color:#9a9aa0}
-</style></head><body><main>
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #2c2c2e;font-size:15px}.ok{color:#30d158}.bad{color:#ff453a}ul{margin:8px 0;padding-left:20px;color:#c7c7cc;font-size:15px}li{margin:7px 0}li a,.detail a{color:#fff}</style></head><body><main>
 <h2>Rowdy Usage</h2><p class="owner">Owned by Jayden Imel</p>
 <section class="card" aria-label="Weekly chat usage">
 <p class="label">Usage remaining</p>
@@ -225,7 +225,7 @@ button{margin-top:12px;background:#fff;color:#111;border:0;border-radius:999px;p
 <button id="send">Send test chat</button>
 <div id="out"></div>
 </section>
-<p class="links">JSON: <a href="/usage">/usage</a> · <a href="/health">/health</a> · Limit resets Monday 00:00 America/Chicago. Failed or blocked chats do not count.</p>
+<section class="card" aria-label="Service health"> <p class="label">Service health (live)</p> <div class="row"><span><b>APIv2</b> — Rowdy API server</span><span id="h-apiv2">Checking…</span></div> <div class="row"><span><b>APIv3</b> — Rowdy gateway</span><span id="h-apiv3">Checking…</span></div> <div class="row"><span><b>rowdy-usage</b> — weekly limit</span><span id="h-usage">Checking…</span></div> <p class="detail"><a href="https://apiv2.areturns13.workers.dev/health">APIv2 health</a> · <a href="https://apiv3.areturns13.workers.dev/health">APIv3 health</a> · <a href="https://apiv3.areturns13.workers.dev/api/health">API through gateway</a> · <a href="/health">Usage health</a></p> </section> <section class="card" aria-label="How the weekly limit works"> <p class="label">How the weekly limit works</p> <ul><li><b>100 chats per week</b> by default (configurable WEEKLY_CHAT_LIMIT).</li> <li>Resets <b>Monday 00:00 America/Chicago</b>.</li> <li>Warnings at <b>80%</b> and <b>90%</b> used.</li> <li>At <b>100%</b>, new chats wait until the reset time shown above.</li> <li>Failed or blocked chats <b>do not count</b> toward usage.</li></ul> </section> <section class="card" aria-label="Rowdy chat and AI Mode"> <p class="label">Rowdy chat / AI Mode</p> <ul><li><a href="https://palmyflask.github.io/Rowdy-Website/">Rowdy Website chat</a></li> <li><a href="https://apiv3.areturns13.workers.dev/site/">Website through APIv3 gateway (/site/)</a></li> <li><a href="https://github.com/palmyflask/Card-a-Rowt/releases">Card-a-Rowt app downloads (AI Mode)</a></li> <li><a href="https://github.com/palmyflask/Card-a-Rowt">Card-a-Rowt repository</a></li></ul> </section> <section class="card" aria-label="Repositories"> <p class="label">Repositories</p> <ul><li><a href="https://github.com/palmyflask/Rowdy-Cloudflare">Rowdy-Cloudflare</a></li> <li><a href="https://github.com/palmyflask/Rowdy-Website">Rowdy-Website</a></li> <li><a href="https://github.com/palmyflask/APIv2">APIv2</a> · <a href="https://github.com/palmyflask/APIv3">APIv3</a> · <a href="https://github.com/palmyflask/APIv30">APIv30</a> · <a href="https://github.com/palmyflask/Rowdy">Rowdy</a></li></ul> </section> <p class="links">JSON: <a href="/usage">/usage</a> · <a href="/health">/health</a> · Limit resets Monday 00:00 America/Chicago. Failed or blocked chats do not count.</p>
 </main><script>
 var id=localStorage.getItem('rowdy.deviceId');
 if(!id){id='device-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('rowdy.deviceId',id);}
@@ -252,5 +252,5 @@ document.getElementById('send').addEventListener('click',function(){
  .then(function(d){if(d){out.textContent=(d.reply||d.message||JSON.stringify(d));refresh();}btn.disabled=false;})
  .catch(function(){fetch('/chat/refund',{method:'POST',headers:{'content-type':'application/json','x-rowdy-user-id':id},body:JSON.stringify({userId:id})}).then(refresh);out.textContent='Chat failed, so it did not count toward your weekly usage.';btn.disabled=false;});
 });
-</script></body></html>`;
+function health(id,url){fetch(url).then(function(r){return r.json();}).then(function(d){var el=document.getElementById(id);var ok=d.status==='healthy'||d.ok;el.textContent=ok?'● Healthy':'● '+(d.status||'Unknown');el.className=ok?'ok':'bad';}).catch(function(){var el=document.getElementById(id);el.textContent='● Unreachable';el.className='bad';});} health('h-apiv2','https://apiv2.areturns13.workers.dev/health'); health('h-apiv3','https://apiv3.areturns13.workers.dev/health'); health('h-usage','/health'); </script></body></html>`;
 }
