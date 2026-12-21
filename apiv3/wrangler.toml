@@ -8,7 +8,9 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [vars]
-APIV2_BASE_URL = "https://apiv2.areturns13.workers.dev"
+
+APIV2_BASE_URL = "https://apiv2.areturns13.workers.dev" 
+WEBSITE_BASE_URL = "https://rowdy-website.areturns13.workers.dev"
 
 [observability]
 enabled = true
@@ -19,3 +21,7 @@ service = "apiv2"
 
 
 
+
+[[services]]
+binding = "WEBSITE"
+service = "rowdy-website"
