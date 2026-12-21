@@ -1,61 +1,106 @@
 # Rowdy-Cloudflare
 
-The **Cloudflare-only** home for **all six Rowdy GitHub repos**, by
-Jayden Imel. The original repos are preserved as-is; this repo holds
-their Cloudflare code, config, docs, and deploy workflows — plus the
-new weekly usage worker.
+The **Cloudflare-only** home for **all six Rowdy GitHub repos**,
+owned by Jayden Imel. The original repos are preserved as-is; this
+repo holds their Cloudflare code, config, docs, and deploy
+workflows, plus the new weekly usage worker.
 
-| GitHub repo | Folder | Cloudflare | Intended URL |
-| --- | --- | --- | --- |
-| [Rowdy-Website](https://github.com/palmyflask/Rowdy-Website) | `rowdy-website/` | Pages | https://rowdy-website.pages.dev |
-| [Card-a-Rowt](https://github.com/palmyflask/Card-a-Rowt) | `card-a-rowt/` | Pages (web/mobile PWA) | https://card-a-rowt.pages.dev |
-| [APIv2](https://github.com/palmyflask/APIv2) | `apiv2/` | Worker (server) | https://apiv2.areturns13.workers.dev |
-| [APIv3](https://github.com/palmyflask/APIv3) | `apiv3/` | Worker (gateway) | https://apiv3.areturns13.workers.dev |
-| [APIv30](https://github.com/palmyflask/APIv30) | `apiv30/` | Worker + Cron (runner) | https://apiv30.areturns13.workers.dev |
-| [Rowdy](https://github.com/palmyflask/Rowdy) | `rowdy/` | Worker + Workers AI | https://rowdy.areturns13.workers.dev |
-| — (new) | `rowdy-usage/` | Worker + KV (weekly limit) | https://rowdy-usage.areturns13.workers.dev |
+> **Honest status:** every URL below is **intended / deploy pending**
+> until its health check returns `"status":"healthy"`. A
+> `*.workers.dev` hostname showing Cloudflare's “There is nothing
+> here yet” page means **not deployed yet**, not broken code — and it
+> must not be called a “Live Worker” until health is verified live.
+> See [docs/DEPLOY.md](docs/DEPLOY.md) and
+> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-Deploy: [docs/DEPLOY.md](docs/DEPLOY.md)
+---
 
-## Weekly chat usage
+**APIv2 — Rowdy API server**
 
-`rowdy-usage` tracks how much of their weekly chat each person has
-used. Default **100 chats/week** (`WEEKLY_CHAT_LIMIT`, configurable),
-calendar week **Monday 00:00 America/Chicago**.
+Owned by Jayden Imel.
 
-- `GET /usage` → `used, limit, percentUsed, percentRemaining,
-  weekStart, resetAt, warning, warningLevel`
-- `POST /chat/check` counts a chat and returns the updated percent
-- `POST /chat/refund` gives a failed chat back (failed/blocked chats
-  do not count)
-- At **100%**, new chats return **HTTP 429** with `resetAt` and a
-  wait-until-next-week message
-- Warnings at **80%** and **90%**
+- Worker URL (intended, deploy pending): https://apiv2.areturns13.workers.dev
+- Health check: https://apiv2.areturns13.workers.dev/health
+- Repo: https://github.com/palmyflask/APIv2 · Folder: [`apiv2/`](apiv2/)
+- Routes: `/health`, `/version`, `/cards`, `/deck`, `/draw`, `POST /chat`
 
-Card-a-Rowt AI Mode and Rowdy-Website chat show this as a dark
-rounded usage card: small gray **“Usage remaining”** label, large
-white dynamic **“74% left”**-style text (real percent remaining,
-never hard-coded), percent bar, used/limit, and reset date/time.
+**APIv3 — Rowdy gateway**
 
-## ⚠️ “There is nothing here yet” = not deployed yet
+Owned by Jayden Imel.
 
-That Cloudflare placeholder page does **not** mean broken code. It
-means the `areturns13.workers.dev` subdomain exists but **no Worker
-with that name has been deployed to it yet**. Deploying replaces it
-with JSON (`/health` → `"status":"healthy"`). Until deployment
-actually succeeds, do not claim these URLs are live.
+- Gateway URL (intended, deploy pending): https://apiv3.areturns13.workers.dev
+- Health check: https://apiv3.areturns13.workers.dev/health
+- Website through gateway: https://apiv3.areturns13.workers.dev/site/
+- API through gateway: https://apiv3.areturns13.workers.dev/api/health
+- Repo: https://github.com/palmyflask/APIv3 · Folder: [`apiv3/`](apiv3/)
+- Proxies `/chat`, `/cards` and `/api/*` to APIv2; `/site/*` to the
+  Rowdy-Website Pages site.
+
+**Rowdy-Website — official website**
+
+Owned by Jayden Imel.
+
+- Pages URL (intended, deploy pending): https://rowdy-website.pages.dev
+- Health check: https://rowdy-website.pages.dev/ (homepage) and
+  https://apiv3.areturns13.workers.dev/site/ through the gateway
+- Repo: https://github.com/palmyflask/Rowdy-Website · Folder: [`rowdy-website/`](rowdy-website/)
+- Chat shows the dark “Usage remaining / X% left” card.
+
+**Card-a-Rowt — Rowdy card app (web/mobile PWA)**
+
+Owned by Jayden Imel.
+
+- Pages URL (intended, deploy pending): https://card-a-rowt.pages.dev/?platform=mobile
+- Health check: https://card-a-rowt.pages.dev/ (app shell)
+- Repo: https://github.com/palmyflask/Card-a-Rowt · Folder: [`card-a-rowt/`](card-a-rowt/)
+- Desktop `.exe`/Mac/Linux stays Electron from Card-a-Rowt Releases;
+  Pages hosts the web/mobile layout. AI Mode shows the usage card.
+
+**APIv30 — Rowdy runner**
+
+Owned by Jayden Imel.
+
+- Worker URL (intended, deploy pending): https://apiv30.areturns13.workers.dev
+- Health check: https://apiv30.areturns13.workers.dev/health
+- Run jobs: https://apiv30.areturns13.workers.dev/run
+- Repo: https://github.com/palmyflask/APIv30 · Folder: [`apiv30/`](apiv30/)
+- Cron Trigger runs health/gateway/version/cards/chat jobs every
+  30 minutes.
+
+**Rowdy — AI module**
+
+Owned by Jayden Imel.
+
+- Worker URL (intended, deploy pending): https://rowdy.areturns13.workers.dev
+- Health check: https://rowdy.areturns13.workers.dev/health
+- Repo: https://github.com/palmyflask/Rowdy · Folder: [`rowdy/`](rowdy/)
+- Workers AI chat, no keys in source; labeled rules fallback if
+  Workers AI is not enabled.
+
+**rowdy-usage — weekly chat usage/limit**
+
+Owned by Jayden Imel.
+
+- Worker URL (intended, deploy pending): https://rowdy-usage.areturns13.workers.dev
+- Health check: https://rowdy-usage.areturns13.workers.dev/health
+- Usage: https://rowdy-usage.areturns13.workers.dev/usage
+  (send `x-rowdy-user-id: <device-id>`)
+- Folder: [`rowdy-usage/`](rowdy-usage/)
+- Default **100 chats/week** (`WEEKLY_CHAT_LIMIT`), Monday 00:00
+  America/Chicago reset, warnings at 80%/90%, HTTP 429 at 100% with
+  `resetAt`; failed/blocked chats do not count; KV persistence.
+
+---
 
 ## Deploy
 
 1. Create the usage KV namespace and paste its ID into
-   `rowdy-usage/wrangler.toml` (see docs/DEPLOY.md).
+   `rowdy-usage/wrangler.toml`.
 2. Add GitHub secrets `CLOUDFLARE_API_TOKEN` +
    `CLOUDFLARE_ACCOUNT_ID`.
 3. Run **Actions → Deploy all Rowdy Cloudflare (6 repos + usage)**.
 
-Or locally: `npx wrangler login && npm run deploy` (workers; Pages
-deploys are in the workflow).
+Full steps: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Verify
 
@@ -63,13 +108,17 @@ deploys are in the workflow).
 for h in apiv2 apiv3 rowdy-usage rowdy apiv30; do
   curl https://$h.areturns13.workers.dev/health; echo
 done
+curl https://apiv3.areturns13.workers.dev/api/health
 curl -H 'x-rowdy-user-id: demo-device-1' \
   https://rowdy-usage.areturns13.workers.dev/usage
 ```
 
+Only call a service live after its health check returns
+`"status":"healthy"`.
+
 ## Develop
 
 ```sh
-npm test       # APIv2/APIv3, usage, APIv30, Rowdy, structure tests
+npm test       # workers, usage, gateway, structure tests
 npm run check  # syntax-check every worker
 ```
