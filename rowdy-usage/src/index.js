@@ -159,7 +159,7 @@ export default {
       return json({ ok: true, status: 'healthy', service: 'rowdy-usage', limit: limitFromEnv(e), timeZone: e.WEEK_TIMEZONE || DEFAULT_TIME_ZONE, storage: e.USAGE_KV ? 'kv' : 'memory', time: new Date().toISOString() });
     }
     if (path === '/') {
-      return json({ ok: true, service: 'rowdy-usage', owner: 'Jayden Imel', routes: ['GET /usage', 'POST /chat/check', 'POST /chat', 'POST /chat/refund', 'GET /health'], limit: limitFromEnv(e), week: 'Monday 00:00 ' + (e.WEEK_TIMEZONE || DEFAULT_TIME_ZONE) });
+      return new Response(usagePage(), { headers: { 'content-type': 'text/html; charset=utf-8', ...CORS } });
     }
     const isUsage = path === '/usage' && request.method === 'GET';
     const isCheck = (path === '/chat/check' || path === '/chat' || path === '/usage/increment') && request.method === 'POST';
@@ -192,3 +192,65 @@ export default {
     return json({ ok: true, allowed: true, userId, storage: storedWith, ...usageSummary(nextUsed, limit, window) });
   }
 };
+
+// Full website page served at GET / (Ji's photo design). /usage stays JSON.
+function usagePage() {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rowdy Usage — Usage remaining</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0f0f10;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;display:flex;justify-content:center;padding:28px 16px}
+main{width:100%;max-width:560px}h2{font-size:22px;margin:0 0 4px}.owner{color:#9a9aa0;font-size:14px;margin:0 0 20px}
+.card{background:#1c1c1e;border:1px solid #2c2c2e;border-radius:24px;padding:24px;margin-bottom:16px}
+.label{color:#9a9aa0;font-size:15px;margin:0 0 6px}.big{font-size:56px;font-weight:700;line-height:1.05;margin:0 0 16px}
+.track{height:12px;background:#333336;border-radius:999px;overflow:hidden}.fill{height:100%;width:0;background:#fff;border-radius:999px;transition:width .4s}
+.detail{color:#c7c7cc;font-size:15px;margin:14px 0 0}.warn{color:#ffd60a;font-size:15px;margin:10px 0 0;display:none}.full{color:#ff453a}
+textarea{width:100%;background:#111112;color:#fff;border:1px solid #333336;border-radius:14px;padding:12px;font:inherit;resize:vertical}
+button{margin-top:12px;background:#fff;color:#111;border:0;border-radius:999px;padding:11px 20px;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5}
+#out{white-space:pre-wrap;color:#e5e5ea;font-size:15px;margin-top:14px}a{color:#9a9aa0}.links{font-size:14px;color:#9a9aa0}
+</style></head><body><main>
+<h2>Rowdy Usage</h2><p class="owner">Owned by Jayden Imel</p>
+<section class="card" aria-label="Weekly chat usage">
+<p class="label">Usage remaining</p>
+<p class="big" id="pct">—% left</p>
+<div class="track"><div class="fill" id="bar"></div></div>
+<p class="detail" id="detail">Loading weekly usage…</p>
+<p class="detail" id="reset"></p>
+<p class="warn" id="warn"></p>
+</section>
+<section class="card" aria-label="Chat test">
+<p class="label">Chat test / check</p>
+<textarea id="msg" rows="3" placeholder="Ask Rowdy something…">Hello Rowdy!</textarea>
+<button id="send">Send test chat</button>
+<div id="out"></div>
+</section>
+<p class="links">JSON: <a href="/usage">/usage</a> · <a href="/health">/health</a> · Limit resets Monday 00:00 America/Chicago. Failed or blocked chats do not count.</p>
+</main><script>
+var id=localStorage.getItem('rowdy.deviceId');
+if(!id){id='device-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('rowdy.deviceId',id);}
+function render(u){
+ document.getElementById('pct').textContent=u.percentRemaining+'% left';
+ var bar=document.getElementById('bar');bar.style.width=u.percentRemaining+'%';
+ bar.style.background=u.warningLevel==='full'?'#ff453a':(u.warningLevel==='none'?'#fff':'#ffd60a');
+ document.getElementById('detail').textContent=u.used+' of '+u.limit+' chats used this week ('+u.percentUsed+'% used)';
+ document.getElementById('reset').textContent='Resets '+new Date(u.resetAt).toLocaleString();
+ var w=document.getElementById('warn');
+ if(u.warning){w.textContent=u.warning;w.style.display='block';w.className='warn'+(u.warningLevel==='full'?' full':'');}else{w.style.display='none';}
+}
+function refresh(){return fetch('/usage',{headers:{'x-rowdy-user-id':id}}).then(function(r){return r.json();}).then(render).catch(function(){document.getElementById('detail').textContent='Weekly usage unavailable right now.';});}
+refresh();
+document.getElementById('send').addEventListener('click',function(){
+ var btn=this,out=document.getElementById('out'),msg=document.getElementById('msg').value.trim()||'Hello Rowdy!';
+ btn.disabled=true;out.textContent='Checking weekly usage…';
+ fetch('/chat/check',{method:'POST',headers:{'content-type':'application/json','x-rowdy-user-id':id},body:JSON.stringify({userId:id})})
+ .then(function(r){return r.json().then(function(u){return{status:r.status,u:u};});})
+ .then(function(x){render(x.u);if(x.status===429){out.textContent=x.u.message||'Weekly chat limit reached. Please wait until next week.';btn.disabled=false;return null;}
+  out.textContent='Asking Rowdy…';
+  return fetch('https://apiv3.areturns13.workers.dev/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:msg})});})
+ .then(function(r){if(!r)return null;if(!r.ok)throw new Error('chat failed');return r.json();})
+ .then(function(d){if(d){out.textContent=(d.reply||d.message||JSON.stringify(d));refresh();}btn.disabled=false;})
+ .catch(function(){fetch('/chat/refund',{method:'POST',headers:{'content-type':'application/json','x-rowdy-user-id':id},body:JSON.stringify({userId:id})}).then(refresh);out.textContent='Chat failed, so it did not count toward your weekly usage.';btn.disabled=false;});
+});
+</script></body></html>`;
+}
