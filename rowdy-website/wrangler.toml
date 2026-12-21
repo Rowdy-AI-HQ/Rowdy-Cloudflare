@@ -1,0 +1,15 @@
+# Rowdy-Website on Cloudflare Pages.
+# Source site lives in palmyflask/Rowdy-Website (preserved as-is);
+# this repo only holds its Cloudflare config. The deploy-all workflow
+# checks out that repo and runs:
+#   wrangler pages deploy <Rowdy-Website checkout> --project-name rowdy-website
+# => https://rowdy-website.pages.dev
+# Local equivalent from a Rowdy-Website checkout:
+#   npx wrangler pages deploy . --project-name rowdy-website
+name = "rowdy-website"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "."
+
+[vars]
+ROWDY_API_BASE = "https://apiv3.areturns13.workers.dev"
+ROWDY_USAGE_BASE = "https://rowdy-usage.areturns13.workers.dev"
