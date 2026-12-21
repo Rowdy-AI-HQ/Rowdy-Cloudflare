@@ -1,0 +1,96 @@
+name: Deploy Cloudflare Workers (APIv2 + APIv3)
+
+# Deploys apiv2 first, verifies /health, then apiv3 and verifies it.
+# Requires repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   - token from the "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  - your Cloudflare account ID
+# See docs/DEPLOY.md. Manual dispatch only, so pushes do not fail
+# before the secrets exist.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What to deploy"
+        required: true
+        type: choice
+        options: [both, apiv2, apiv3]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-apiv2:
+    name: Deploy APIv2 (apiv2.areturns13.workers.dev)
+    if: ${{ inputs.target == 'both' || inputs.target == 'apiv2' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID repository secrets. See docs/DEPLOY.md."
+            exit 1
+          fi
+      - name: Deploy apiv2 with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apiv2
+          command: deploy
+      - name: Verify APIv2 health
+        run: |
+          for i in 1 2 3 4 5 6; do
+            echo "Attempt $i"
+            if curl -fsS https://apiv2.areturns13.workers.dev/health | tee /tmp/health.json | grep -q '"healthy"'; then
+              echo "APIv2 is healthy"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::APIv2 /health did not return healthy after deploy"
+          cat /tmp/health.json || true
+          exit 1
+
+  deploy-apiv3:
+    name: Deploy APIv3 gateway (apiv3.areturns13.workers.dev)
+    if: ${{ inputs.target == 'both' || inputs.target == 'apiv3' }}
+    needs: deploy-apiv2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID repository secrets. See docs/DEPLOY.md."
+            exit 1
+          fi
+      - name: Deploy apiv3 with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apiv3
+          command: deploy
+      - name: Verify APIv3 health and chat gateway
+        run: |
+          for i in 1 2 3 4 5 6; do
+            echo "Attempt $i"
+            if curl -fsS https://apiv3.areturns13.workers.dev/health | tee /tmp/health3.json | grep -q '"healthy"'; then
+              echo "APIv3 gateway is healthy"
+              curl -fsS -X POST https://apiv3.areturns13.workers.dev/chat -H 'content-type: application/json' -d '{"message":"Howdy Rowdy!"}'
+              echo
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::APIv3 /health did not return healthy after deploy"
+          cat /tmp/health3.json || true
+          exit 1
