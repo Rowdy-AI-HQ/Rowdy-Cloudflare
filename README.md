@@ -5,7 +5,7 @@ owned by Jayden Imel. The original repos are preserved as-is; this
 repo holds their Cloudflare code, config, docs, and deploy
 workflows, plus the new weekly usage worker.
 
-> **Honest status:** every URL below is **intended / deploy pending**
+> **Honest status:** services marked **Live** were health-verified on 2026-12-21; others are **intended / deploy pending**
 > until its health check returns `"status":"healthy"`. A
 > `*.workers.dev` hostname showing Cloudflare's “There is nothing
 > here yet” page means **not deployed yet**, not broken code — and it
@@ -19,7 +19,7 @@ workflows, plus the new weekly usage worker.
 
 Owned by Jayden Imel.
 
-- Worker URL (intended, deploy pending): https://apiv2.areturns13.workers.dev
+- Live Worker URL: https://apiv2.areturns13.workers.dev
 - Health check: https://apiv2.areturns13.workers.dev/health
 - Repo: https://github.com/palmyflask/APIv2 · Folder: [`apiv2/`](apiv2/)
 - Routes: `/health`, `/version`, `/cards`, `/deck`, `/draw`, `POST /chat`
@@ -28,7 +28,7 @@ Owned by Jayden Imel.
 
 Owned by Jayden Imel.
 
-- Gateway URL (intended, deploy pending): https://apiv3.areturns13.workers.dev
+- Live Gateway URL: https://apiv3.areturns13.workers.dev
 - Health check: https://apiv3.areturns13.workers.dev/health
 - Website through gateway: https://apiv3.areturns13.workers.dev/site/
 - API through gateway: https://apiv3.areturns13.workers.dev/api/health
@@ -40,8 +40,8 @@ Owned by Jayden Imel.
 
 Owned by Jayden Imel.
 
-- Pages URL (intended, deploy pending): https://rowdy-website.pages.dev
-- Health check: https://rowdy-website.pages.dev/ (homepage) and
+- Live website URL: https://rowdy-website.areturns13.workers.dev (also https://palmyflask.github.io/Rowdy-Website/)
+- Health check: https://rowdy-website.areturns13.workers.dev/ (homepage) and
   https://apiv3.areturns13.workers.dev/site/ through the gateway
 - Repo: https://github.com/palmyflask/Rowdy-Website · Folder: [`rowdy-website/`](rowdy-website/)
 - Chat shows the dark “Usage remaining / X% left” card.
@@ -81,7 +81,7 @@ Owned by Jayden Imel.
 
 Owned by Jayden Imel.
 
-- Worker URL (intended, deploy pending): https://rowdy-usage.areturns13.workers.dev
+- Live dashboard URL: https://rowdy-usage.areturns13.workers.dev
 - Health check: https://rowdy-usage.areturns13.workers.dev/health
 - Usage: https://rowdy-usage.areturns13.workers.dev/usage
   (send `x-rowdy-user-id: <device-id>`)
