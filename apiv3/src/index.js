@@ -68,8 +68,8 @@ async function proxyApi(request, env, doFetch, apiPath, search) {
 
 export default {
   async fetch(request, env, ctx, fetchImpl) {
-    const doFetch = fetchImpl || fetch;
-    const e = env || {};
+    const e = env || {}; const doFetch = fetchImpl || ((url, init) => (e.APIV2 && String(url).startsWith(upstreamBase(e))) ? e.APIV2.fetch(url, init) : fetch(url, init));
+    /* env declared above for service binding */
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, '') || '/';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
