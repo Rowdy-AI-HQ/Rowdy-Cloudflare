@@ -4,31 +4,33 @@
 //
 // People can see what percent of their weekly chat they have used:
 //   GET  /usage            -> { used, limit, percentUsed,
-//                               percentRemaining, weekStart, resetAt, ... }
+//                               percentRemaining, weekStart, resetAt,
+//                               warning, warningLevel, ... }
 //   POST /chat/check       -> increments usage, returns updated percent
 //   POST /chat             -> same as /chat/check (usage gate for a chat)
 //   POST /usage/increment  -> alias of /chat/check
+//   POST /chat/refund      -> decrements usage (failed chats don't count)
 //   GET  /health
 //
-// Identity: a stable user/device ID from the `x-rowdy-user-id` header,
+// User-friendly by design: percent bar data, used/limit, reset
+// date/time, warnings at 80% and 90%, and a clear 100%
+// wait-until-reset message. Blocked (429) chats never increment, and
+// clients call /chat/refund if a counted chat then fails, so failed
+// chats do not count toward usage either.
+//
+// Identity: stable user/device ID via `x-rowdy-user-id` header,
 // `?userId=` query, or JSON body { userId } / { deviceId }. No
 // passwords or API keys are involved or stored.
-//
-// Limit: env WEEKLY_CHAT_LIMIT (default 100 chats/week).
-// Week: calendar week, Monday 00:00 America/Chicago to the next
-// Monday 00:00 America/Chicago (env WEEK_TIMEZONE can override).
-// At 100% used, new chats are blocked with HTTP 429 + resetAt and a
-// message saying to wait until next week/reset for new chats.
-//
-// Persistence: Cloudflare KV binding USAGE_KV (see wrangler.toml and
-// docs/DEPLOY.md for creating/binding it). Without the binding it
-// falls back to in-memory storage, which is ONLY for tests/dev and is
-// labeled storage: "memory" in responses.
+// Limit: env WEEKLY_CHAT_LIMIT (default 100 chats/week, configurable).
+// Week: Monday 00:00 America/Chicago to next Monday 00:00
+// America/Chicago (env WEEK_TIMEZONE can override).
+// Persistence: KV binding USAGE_KV (see wrangler.toml / docs/DEPLOY.md).
+// Without it, in-memory fallback ONLY for tests/dev, labeled
+// storage: "memory".
 
 const DEFAULT_LIMIT = 100;
 const DEFAULT_TIME_ZONE = 'America/Chicago';
 const memoryStore = new Map();
-
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -54,14 +56,12 @@ function partsInTimeZone(date, timeZone) {
   return out;
 }
 
-// UTC instant of midnight (00:00) on a calendar date in a time zone.
 function zonedMidnightUtc(year, month, day, timeZone) {
   let guess = Date.UTC(year, month - 1, day);
   for (let i = 0; i < 3; i++) {
     const p = partsInTimeZone(new Date(guess), timeZone);
     const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-    const offset = asUtc - guess;
-    const next = Date.UTC(year, month - 1, day) - offset;
+    const next = Date.UTC(year, month - 1, day) - (asUtc - guess);
     if (next === guess) break;
     guess = next;
   }
@@ -73,20 +73,34 @@ export function weekWindow(now, timeZone) {
   const date = now instanceof Date ? now : new Date(now || Date.now());
   const p = partsInTimeZone(date, tz);
   const calendar = new Date(Date.UTC(p.year, p.month - 1, p.day));
-  const day = calendar.getUTCDay(); // 0 Sunday ... 6 Saturday
-  const sinceMonday = (day + 6) % 7;
+  const sinceMonday = (calendar.getUTCDay() + 6) % 7;
   const monday = new Date(calendar.getTime() - sinceMonday * 86400000);
   const nextMonday = new Date(monday.getTime() + 7 * 86400000);
-  const weekStart = zonedMidnightUtc(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate(), tz);
-  const resetAt = zonedMidnightUtc(nextMonday.getUTCFullYear(), nextMonday.getUTCMonth() + 1, nextMonday.getUTCDate(), tz);
-  const weekKey = monday.toISOString().slice(0, 10);
-  return { weekStart, resetAt, weekKey, timeZone: tz };
+  return {
+    weekStart: zonedMidnightUtc(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate(), tz),
+    resetAt: zonedMidnightUtc(nextMonday.getUTCFullYear(), nextMonday.getUTCMonth() + 1, nextMonday.getUTCDate(), tz),
+    weekKey: monday.toISOString().slice(0, 10),
+    timeZone: tz
+  };
 }
 
 export function usageSummary(used, limit, window) {
   const safeLimit = Math.max(1, Math.floor(limit) || DEFAULT_LIMIT);
   const safeUsed = Math.max(0, Math.floor(used) || 0);
   const percentUsed = Math.min(100, Math.round((safeUsed / safeLimit) * 1000) / 10);
+  const resetAt = window.resetAt.toISOString();
+  let warningLevel = 'none';
+  let warning = null;
+  if (percentUsed >= 100) {
+    warningLevel = 'full';
+    warning = 'You have used 100% of your weekly chat limit. Please wait until next week — chats reset at ' + resetAt + ' (' + window.timeZone + ') — for new chats.';
+  } else if (percentUsed >= 90) {
+    warningLevel = '90';
+    warning = 'You have used ' + percentUsed + '% of your weekly chats — almost out. Chats reset at ' + resetAt + '.';
+  } else if (percentUsed >= 80) {
+    warningLevel = '80';
+    warning = 'You have used ' + percentUsed + '% of your weekly chats. Chats reset at ' + resetAt + '.';
+  }
   return {
     used: safeUsed,
     limit: safeLimit,
@@ -94,8 +108,10 @@ export function usageSummary(used, limit, window) {
     percentUsed,
     percentRemaining: Math.round((100 - percentUsed) * 10) / 10,
     weekStart: window.weekStart.toISOString(),
-    resetAt: window.resetAt.toISOString(),
-    timeZone: window.timeZone
+    resetAt,
+    timeZone: window.timeZone,
+    warningLevel,
+    warning
   };
 }
 
@@ -105,10 +121,7 @@ function limitFromEnv(env) {
 }
 
 async function readUsed(env, key) {
-  if (env && env.USAGE_KV) {
-    const value = await env.USAGE_KV.get(key);
-    return { used: Number(value) || 0, storage: 'kv' };
-  }
+  if (env && env.USAGE_KV) return { used: Number(await env.USAGE_KV.get(key)) || 0, storage: 'kv' };
   return { used: memoryStore.get(key) || 0, storage: 'memory' };
 }
 
@@ -146,11 +159,12 @@ export default {
       return json({ ok: true, status: 'healthy', service: 'rowdy-usage', limit: limitFromEnv(e), timeZone: e.WEEK_TIMEZONE || DEFAULT_TIME_ZONE, storage: e.USAGE_KV ? 'kv' : 'memory', time: new Date().toISOString() });
     }
     if (path === '/') {
-      return json({ ok: true, service: 'rowdy-usage', owner: 'Jayden Imel', routes: ['GET /usage', 'POST /chat/check', 'POST /chat', 'GET /health'], limit: limitFromEnv(e), week: 'Monday 00:00 ' + (e.WEEK_TIMEZONE || DEFAULT_TIME_ZONE) });
+      return json({ ok: true, service: 'rowdy-usage', owner: 'Jayden Imel', routes: ['GET /usage', 'POST /chat/check', 'POST /chat', 'POST /chat/refund', 'GET /health'], limit: limitFromEnv(e), week: 'Monday 00:00 ' + (e.WEEK_TIMEZONE || DEFAULT_TIME_ZONE) });
     }
     const isUsage = path === '/usage' && request.method === 'GET';
     const isCheck = (path === '/chat/check' || path === '/chat' || path === '/usage/increment') && request.method === 'POST';
-    if (!isUsage && !isCheck) return json({ ok: false, error: 'not_found', path }, 404);
+    const isRefund = (path === '/chat/refund' || path === '/usage/refund') && request.method === 'POST';
+    if (!isUsage && !isCheck && !isRefund) return json({ ok: false, error: 'not_found', path }, 404);
 
     const userId = await userIdFrom(request, url);
     if (!/^[A-Za-z0-9._-]{3,128}$/.test(userId)) {
@@ -161,18 +175,17 @@ export default {
     const key = 'usage:' + userId + ':' + window.weekKey;
     const { used, storage } = await readUsed(e, key);
 
-    if (isUsage) {
-      return json({ ok: true, userId, storage, ...usageSummary(used, limit, window) });
+    if (isUsage) return json({ ok: true, userId, storage, ...usageSummary(used, limit, window) });
+    if (isRefund) {
+      // A counted chat failed: give the chat back. Never below zero.
+      const nextUsed = Math.max(0, used - 1);
+      const storedWith = await writeUsed(e, key, nextUsed, window);
+      return json({ ok: true, refunded: used > 0, userId, storage: storedWith, ...usageSummary(nextUsed, limit, window) });
     }
-    // Chat check: block at 100%, otherwise count this chat.
     if (used >= limit) {
+      // Blocked chats do not count toward usage.
       const summary = usageSummary(used, limit, window);
-      return json({
-        ok: false,
-        error: 'weekly_chat_limit_reached',
-        message: 'You have used 100% of your weekly chat limit (' + limit + ' chats). Please wait until next week — your chats reset at ' + summary.resetAt + ' (' + summary.timeZone + ') — for new chats.',
-        userId, storage, ...summary
-      }, 429);
+      return json({ ok: false, error: 'weekly_chat_limit_reached', message: summary.warning, userId, storage, ...summary }, 429);
     }
     const nextUsed = used + 1;
     const storedWith = await writeUsed(e, key, nextUsed, window);
