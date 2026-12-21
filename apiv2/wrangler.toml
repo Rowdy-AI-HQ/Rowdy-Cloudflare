@@ -1,0 +1,20 @@
+# Rowdy APIv2 — deploy with:  cd apiv2 && npx wrangler deploy
+# Worker name "apiv2" + account workers.dev subdomain "areturns13"
+# => https://apiv2.areturns13.workers.dev
+# If that hostname shows "There is nothing here yet", this worker has
+# not been deployed yet — see ../docs/DEPLOY.md.
+name = "apiv2"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+
+# Workers AI binding for POST /chat. If the account has not enabled
+# Workers AI, /chat still works with a labeled rules-engine reply.
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
