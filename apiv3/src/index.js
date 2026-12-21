@@ -12,7 +12,7 @@
 
 const VERSION = '3.1.0';
 const DEFAULT_UPSTREAM = 'https://apiv2.areturns13.workers.dev';
-const DEFAULT_WEBSITE = 'https://rowdy-website.pages.dev';
+const DEFAULT_WEBSITE = 'https://palmyflask.github.io/Rowdy-Website';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -68,7 +68,7 @@ async function proxyApi(request, env, doFetch, apiPath, search) {
 
 export default {
   async fetch(request, env, ctx, fetchImpl) {
-    const e = env || {}; const doFetch = fetchImpl || ((url, init) => (e.APIV2 && String(url).startsWith(upstreamBase(e))) ? e.APIV2.fetch(url, init) : (e.WEBSITE && String(url).startsWith(websiteBase(e))) ? e.WEBSITE.fetch(String(url).replace(websiteBase(e), 'https://rowdy-website'), init) : fetch(url, init));
+    const e = env || {}; const doFetch = fetchImpl || ((url, init) => (e.APIV2 && String(url).startsWith(upstreamBase(e))) ? e.APIV2.fetch(url, init) : (e.WEBSITE && websiteBase(e).includes('workers.dev') && String(url).startsWith(websiteBase(e))) ? e.WEBSITE.fetch(String(url).replace(websiteBase(e), 'https://rowdy-website'), init) : fetch(url, init));
     /* env declared above for service binding */
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, '') || '/';
