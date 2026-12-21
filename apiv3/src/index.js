@@ -12,7 +12,7 @@
 
 const VERSION = '3.1.0';
 const DEFAULT_UPSTREAM = 'https://apiv2.areturns13.workers.dev';
-const DEFAULT_WEBSITE = 'https://palmyflask.github.io/Rowdy-Website';
+const DEFAULT_WEBSITE = 'https://rowdy-ai-hq.github.io/Rowdy-Website';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
