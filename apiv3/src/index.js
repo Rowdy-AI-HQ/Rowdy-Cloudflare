@@ -90,7 +90,7 @@ export default {
     }
     // Website through gateway: /site/* -> Rowdy-Website on Pages.
     if (path === '/site' || url.pathname.startsWith('/site/')) {
-      const sitePath = url.pathname.replace(/^\/site/, '') || '/';
+      const sitePath = (url.pathname.replace(/^\/site/, '') || '/').replace(/^\/$/, '/index.html');
       try {
         const siteResponse = await doFetch(websiteBase(e) + sitePath + url.search, {
           method: request.method,
