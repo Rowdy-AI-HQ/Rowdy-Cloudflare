@@ -1,0 +1,13 @@
+# APIv30 runner/cron — cd apiv30 && npx wrangler deploy
+# => https://apiv30.areturns13.workers.dev
+name = "apiv30"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# Run the Rowdy health/gateway/cards/chat jobs every 30 minutes.
+[triggers]
+crons = ["*/30 * * * *"]
+
+[observability]
+enabled = true
