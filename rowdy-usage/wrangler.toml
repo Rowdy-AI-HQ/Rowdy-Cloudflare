@@ -1,0 +1,30 @@
+# rowdy-usage — weekly chat usage/limit Worker.
+# Deploy:  cd rowdy-usage && npx wrangler deploy
+# => https://rowdy-usage.areturns13.workers.dev
+#
+# BEFORE first deploy, create the KV namespace and paste its id below:
+#   npx wrangler kv namespace create USAGE_KV
+#   npx wrangler kv namespace create USAGE_KV --preview
+# (or Cloudflare dashboard: Workers & Pages > KV > Create namespace,
+#  then copy the namespace ID). Replace both REPLACE_WITH_* values.
+# Without the KV binding the worker uses in-memory storage, which is
+# only for tests/dev and does not persist across deploys/restarts.
+name = "rowdy-usage"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+# Default weekly chat limit per user/device. Configurable here or in
+# the Cloudflare dashboard (Workers > rowdy-usage > Settings >
+# Variables). 100/week is the working default.
+WEEKLY_CHAT_LIMIT = "100"
+WEEK_TIMEZONE = "America/Chicago"
+
+[[kv_namespaces]]
+binding = "USAGE_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+preview_id = "REPLACE_WITH_KV_PREVIEW_NAMESPACE_ID"
+
+[observability]
+enabled = true
