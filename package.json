@@ -1,19 +1,20 @@
 {
   "name": "rowdy-cloudflare",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Rowdy APIv2 + APIv3 Cloudflare Workers only, by Jayden Imel.",
+  "description": "Cloudflare-only home for all Rowdy repos (Rowdy-Website, Card-a-Rowt, APIv2, APIv3, APIv30, Rowdy) plus rowdy-usage, by Jayden Imel.",
   "author": "Jayden Imel <palmyflask@outlook.com>",
   "repository": { "type": "git", "url": "https://github.com/palmyflask/Rowdy-Cloudflare.git" },
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check apiv2/src/index.js && node --check apiv3/src/index.js",
-    "dev:apiv2": "npx wrangler dev --config apiv2/wrangler.toml",
-    "dev:apiv3": "npx wrangler dev --config apiv3/wrangler.toml",
+    "check": "node --check apiv2/src/index.js && node --check apiv3/src/index.js && node --check apiv30/src/index.js && node --check rowdy/src/index.js && node --check rowdy-usage/src/index.js",
     "deploy:apiv2": "npx wrangler deploy --config apiv2/wrangler.toml",
     "deploy:apiv3": "npx wrangler deploy --config apiv3/wrangler.toml",
-    "deploy": "npm run deploy:apiv2 && npm run deploy:apiv3"
+    "deploy:usage": "npx wrangler deploy --config rowdy-usage/wrangler.toml",
+    "deploy:rowdy": "npx wrangler deploy --config rowdy/wrangler.toml",
+    "deploy:apiv30": "npx wrangler deploy --config apiv30/wrangler.toml",
+    "deploy": "npm run deploy:apiv2 && npm run deploy:apiv3 && npm run deploy:usage && npm run deploy:rowdy && npm run deploy:apiv30"
   },
   "devDependencies": { "wrangler": "^3.90.0" },
   "engines": { "node": ">=18" }
