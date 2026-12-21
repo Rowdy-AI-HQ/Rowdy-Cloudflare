@@ -16,14 +16,14 @@ test('API through gateway: /api/health proxies to APIv2 /health', async () => {
   assert.equal(body.gateway, 'APIv3');
 });
 
-test('website through gateway: /site/ proxies to Pages site', async () => {
+test('website through gateway: /site/ proxies to live website', async () => {
   const calls = [];
   const fakeFetch = async (url) => {
     calls.push(url);
     return new Response('<html>Rowdy</html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
   const res = await apiv3.fetch(new Request('https://apiv3.example/site/'), {}, {}, fakeFetch);
-  assert.match(calls[0], /rowdy-website\.pages\.dev\/$/);
+  assert.match(calls[0], /palmyflask\.github\.io\/Rowdy-Website\/$/);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /Rowdy/);
 });
