@@ -23,7 +23,7 @@ test('website through gateway: /site/ proxies to live website', async () => {
     return new Response('<html>Rowdy</html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
   const res = await apiv3.fetch(new Request('https://apiv3.example/site/'), {}, {}, fakeFetch);
-  assert.match(calls[0], /palmyflask\.github\.io\/Rowdy-Website\/$/);
+  assert.match(calls[0], /palmyflask\.github\.io\/Rowdy-Website\/index\.html$/);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /Rowdy/);
 });
