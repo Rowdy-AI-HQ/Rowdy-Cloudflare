@@ -1,0 +1,14 @@
+# Rowdy APIv3 gateway — deploy AFTER apiv2:
+#   cd apiv3 && npx wrangler deploy
+# Worker name "apiv3" + account workers.dev subdomain "areturns13"
+# => https://apiv3.areturns13.workers.dev
+name = "apiv3"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+APIV2_BASE_URL = "https://apiv2.areturns13.workers.dev"
+
+[observability]
+enabled = true
