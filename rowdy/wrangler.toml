@@ -1,0 +1,15 @@
+# Rowdy AI — cd rowdy && npx wrangler deploy
+# => https://rowdy.areturns13.workers.dev
+name = "rowdy"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
