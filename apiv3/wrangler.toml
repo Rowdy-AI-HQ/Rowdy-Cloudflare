@@ -10,7 +10,7 @@ workers_dev = true
 [vars]
 
 APIV2_BASE_URL = "https://apiv2.areturns13.workers.dev" 
-WEBSITE_BASE_URL = "https://rowdy-website.areturns13.workers.dev"
+WEBSITE_BASE_URL = "https://palmyflask.github.io/Rowdy-Website"
 
 [observability]
 enabled = true
