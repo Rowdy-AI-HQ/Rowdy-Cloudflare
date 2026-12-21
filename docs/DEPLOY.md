@@ -1,92 +1,102 @@
-# Deploying Rowdy APIv2 + APIv3 to Cloudflare
+# Deploying all of Rowdy to Cloudflare
 
-By Jayden Imel. This repo contains **only** the Cloudflare Workers:
+By Jayden Imel. This repo is the Cloudflare-only home for **all six
+Rowdy repos** (Rowdy-Website, Card-a-Rowt, APIv2, APIv3, APIv30,
+Rowdy) plus `rowdy-usage`. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Folder | Worker name | URL after deploy | What it is |
-| --- | --- | --- | --- |
-| `apiv2/` | `apiv2` | https://apiv2.areturns13.workers.dev | The real API: `/health`, `/cards`, `/deck`, `/draw`, `POST /chat` |
-| `apiv3/` | `apiv3` | https://apiv3.areturns13.workers.dev | Gateway that proxies to APIv2 and labels replies `APIv3` |
+## “There is nothing here yet” = not deployed yet
 
-## “There is nothing here yet” — what that photo means
+Cloudflare's placeholder page (cloud illustration, “There is nothing
+here yet — If you expect something to be here, it may take some
+time.”) is **not a code error**. It means the
+`areturns13.workers.dev` subdomain exists, but **no Worker with that
+name has been deployed to it yet**. A successful deploy replaces it
+with JSON (`/health` → `"status":"healthy"`), usually within a
+minute. Do not claim a URL is live until `/health` proves it.
 
-If you open `https://apiv2.areturns13.workers.dev` or
-`https://apiv3.areturns13.workers.dev` and see Cloudflare's page:
+> Note (2026-12-21): dashboard sign-in was blocked by Cloudflare
+> Turnstile in the automation browser, so deployment is
+> **deploy-ready but not yet live**. The steps below finish it.
 
-> **There is nothing here yet** — “If you expect something to be here,
-> it may take some time. Please check back again later.”
+## 1. Create the usage KV namespace
 
-…that is **not a code error and not a broken website**. It means the
-`areturns13.workers.dev` subdomain exists on the Cloudflare account,
-but **no Worker named `apiv2` (or `apiv3`) has been deployed to it
-yet**. Cloudflare shows that placeholder for any undeployed
-`*.workers.dev` hostname.
-
-The fix is to deploy (below). After a successful deploy, that page is
-replaced by JSON, e.g. `GET /health` returns
-`{"ok":true,"status":"healthy","service":"Rowdy APIv2",...}`.
-It can take a minute to appear everywhere after the first deploy.
-
-## Option A — GitHub Actions (recommended)
-
-1. In Cloudflare: **My Profile → API Tokens → Create Token →
-   “Edit Cloudflare Workers” template**. Copy the token.
-2. In Cloudflare, copy your **Account ID** (Workers & Pages overview,
-   right sidebar).
-3. In this GitHub repo: **Settings → Secrets and variables →
-   Actions → New repository secret**, add:
-   - `CLOUDFLARE_API_TOKEN` — the token from step 1
-   - `CLOUDFLARE_ACCOUNT_ID` — the account ID from step 2
-4. **Actions → “Deploy Cloudflare Workers (APIv2 + APIv3)” →
-   Run workflow.** It deploys `apiv2` first, checks its `/health`,
-   then deploys `apiv3` and checks its `/health`.
-
-Never commit the token or account ID to the repo — secrets only.
-
-## Option B — Wrangler on your computer
+`rowdy-usage` needs KV persistence:
 
 ```sh
-npm install -g wrangler   # or use npx wrangler
-npx wrangler login        # sign in to Cloudflare in the browser
-
-cd apiv2 && npx wrangler deploy   # deploy APIv2 first
-cd ../apiv3 && npx wrangler deploy # then the APIv3 gateway
+npx wrangler login
+npx wrangler kv namespace create USAGE_KV
+npx wrangler kv namespace create USAGE_KV --preview
 ```
 
-## Option C — Cloudflare dashboard
+Paste the returned IDs into `rowdy-usage/wrangler.toml`
+(`id` / `preview_id`, replacing `REPLACE_WITH_*`) and commit.
+Dashboard alternative: Workers & Pages → KV → Create namespace,
+copy its ID. Without KV, usage falls back to in-memory storage
+(tests/dev only, labeled `storage: "memory"`).
 
-Workers & Pages → Create → Worker → name it exactly `apiv2`, paste
-`apiv2/src/index.js`, Deploy. Repeat with name `apiv3` and
-`apiv3/src/index.js`. (Wrangler/Actions are preferred so the repo and
-the deployed code stay in sync.)
+## 2. Add GitHub secrets
+
+Cloudflare → My Profile → API Tokens → Create Token → **“Edit
+Cloudflare Workers”** template (add Pages edit permission if asked).
+Copy your Account ID (Workers & Pages overview).
+
+GitHub repo → Settings → Secrets and variables → Actions:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Never commit these values.
+
+## 3. Run the workflow
+
+**Actions → Deploy all Rowdy Cloudflare (6 repos + usage) → Run
+workflow.** Order: APIv2 → APIv3 → rowdy-usage → Rowdy AI → APIv30
+(cron), health-verified; then Rowdy-Website and Card-a-Rowt to
+Cloudflare Pages (checked out from their own repos, preserved).
+
+For just APIv2+APIv3, the older **Deploy Cloudflare Workers (APIv2 +
+APIv3)** workflow still works.
+
+## Local alternative
+
+```sh
+npx wrangler login
+npm run deploy   # all five workers
+# Pages:
+npx wrangler pages deploy <Rowdy-Website checkout> --project-name rowdy-website
+```
 
 ## Verify
 
 ```sh
-curl https://apiv2.areturns13.workers.dev/health
-curl https://apiv3.areturns13.workers.dev/health
-curl "https://apiv2.areturns13.workers.dev/cards?suit=spades"
+for h in apiv2 apiv3 rowdy-usage rowdy apiv30; do
+  curl https://$h.areturns13.workers.dev/health; echo
+done
+curl -H 'x-rowdy-user-id: demo-device-1' \
+  https://rowdy-usage.areturns13.workers.dev/usage
 curl -X POST https://apiv3.areturns13.workers.dev/chat \
   -H 'content-type: application/json' -d '{"message":"Howdy Rowdy!"}'
 ```
 
-Expected: `apiv2 /health` → `"status":"healthy"`; `apiv3 /health`
-→ `"status":"healthy"` with `"upstream":{"ok":true,...}`; chat
-returns `{"ok":true,"reply":"...","source":"APIv3"}`.
+Healthy = `"status":"healthy"` everywhere; usage returns
+`percentUsed/percentRemaining/resetAt`; chat returns a `reply` with
+`"source":"APIv3"`.
 
-## Workers AI (optional, for real AI replies)
+## Weekly limit settings
 
-`apiv2/wrangler.toml` declares an `[ai]` binding. If Workers AI is
-enabled on the account, `POST /chat` answers with the model in
-`AI_MODEL` and returns `"ai": true`. If not, chat still works with a
-small rules engine and honestly returns `"ai": false`. Card-a-Rowt
-labels local/on-device fallbacks separately either way.
+- `WEEKLY_CHAT_LIMIT` in `rowdy-usage/wrangler.toml` (default **100**
+  chats/week) or dashboard Variables.
+- Week resets **Monday 00:00 America/Chicago**
+  (`WEEK_TIMEZONE`).
+- Warnings at 80%/90%; HTTP 429 at 100% with `resetAt`.
 
 ## Troubleshooting
 
-- **Still “nothing here yet”** → the deploy did not run, ran on a
-  different Cloudflare account, or the worker name is not exactly
-  `apiv2`/`apiv3`. Check Actions logs / `wrangler deployments list`.
-- **`gateway_upstream_unavailable` from APIv3** → APIv3 is deployed
-  but APIv2 is not. Deploy `apiv2/` first.
-- **401/403 in Actions** → token missing “Workers Scripts: Edit”
-  permission, or wrong `CLOUDFLARE_ACCOUNT_ID` secret.
+- **Still “nothing here yet”** → not deployed, wrong account, or
+  worker name mismatch (must be exactly `apiv2`, `apiv3`,
+  `rowdy-usage`, `rowdy`, `apiv30`).
+- **Turnstile blocks dashboard sign-in** → sign in yourself in a
+  normal browser, or use the GitHub Actions deploy (no dashboard
+  sign-in needed once secrets exist).
+- **`gateway_upstream_unavailable`** → deploy APIv2 before APIv3.
+- **401/403 in Actions** → token permissions or wrong account ID.
