@@ -1,0 +1,15 @@
+# Card-a-Rowt web/mobile-PWA version on Cloudflare Pages.
+# The desktop .exe/.dmg/AppImage stays Electron (Card-a-Rowt repo
+# releases) — Pages hosts only the web + mobile PWA layout.
+# Source app lives in palmyflask/Card-a-Rowt (preserved as-is); the
+# deploy-all workflow checks it out, assembles dist/ from public/ +
+# src/ + docs/, and runs:
+#   wrangler pages deploy dist --project-name card-a-rowt
+# => https://card-a-rowt.pages.dev/?platform=mobile
+name = "card-a-rowt"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+[vars]
+ROWDY_API_BASE = "https://apiv3.areturns13.workers.dev"
+ROWDY_USAGE_BASE = "https://rowdy-usage.areturns13.workers.dev"
