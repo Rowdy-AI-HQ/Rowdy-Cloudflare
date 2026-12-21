@@ -103,7 +103,7 @@ test('root serves dark Usage remaining dashboard, /usage stays JSON', async () =
   assert.match(html, /apiv3\.areturns13\.workers\.dev\/health/);
   assert.match(html, /100 chats per week/);
   assert.match(html, /Monday 00:00 America\/Chicago/);
-  assert.match(html, /Chat test \/ check/);
+  assert.match(html, /Chat test \/ check/);   assert.match(html, /id="sidebar"/);   assert.match(html, /Dashboard navigation/);   assert.match(html, /@media\(max-width:820px\)/);
   const u = await getUsage('dashboard-test-user');
   assert.equal(u.limit, 100);
   assert.equal(u.percentRemaining, 100);
