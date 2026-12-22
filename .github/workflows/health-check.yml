@@ -1,0 +1,31 @@
+name: health-check-24-7
+# Cloudflare Workers are always on (no sleep). This cron verifies every
+# 15 minutes that APIv2/APIv3/APIv30 + website stay healthy 24/7 and
+# acts as an external keepalive ping.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Workers health (retry 3x)
+        run: |
+          fail=0
+          for url in \
+            https://apiv2.areturns13.workers.dev/health \
+            https://apiv3.areturns13.workers.dev/health \
+            https://apiv30.areturns13.workers.dev/health \
+            https://rowdy-website.areturns13.workers.dev/ \
+            https://rowdy-ai-hq.github.io/Card-a-Rowt/ ; do
+            ok=""
+            for i in 1 2 3; do
+              code=$(curl -s -o /tmp/body -w "%{http_code}" --max-time 20 "$url" || echo 000)
+              echo "$url attempt $i -> $code $(head -c 200 /tmp/body)"
+              if [ "$code" = "200" ]; then ok=1; break; fi
+              sleep 5
+            done
+            if [ -z "$ok" ]; then echo "::error::UNHEALTHY $url"; fail=1; fi
+          done
+          exit $fail
